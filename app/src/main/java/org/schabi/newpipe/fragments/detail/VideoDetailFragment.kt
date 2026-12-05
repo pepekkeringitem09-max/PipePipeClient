@@ -288,7 +288,7 @@ class VideoDetailFragment : BaseStateFragment<StreamInfo>(), BackPressable,
 
     override fun onResume() {
         super.onResume()
-        if (::sheet.isInitialized) sheet.ensureCollapsedVisualState()
+        sheet?.ensureCollapsedVisualState()
         DetailPlayerEvents.detailResumed()
         playerView?.setupBrightness()
         tabs?.onResume()
