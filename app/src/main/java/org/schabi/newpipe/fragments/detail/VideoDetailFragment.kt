@@ -12,6 +12,14 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
+import android.view.ViewOutlineProvider
+import androidx.core.graphics.ColorUtils
+import org.schabi.newpipe.util.ThemeHelper
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
@@ -219,6 +227,7 @@ class VideoDetailFragment : BaseStateFragment<StreamInfo>(), BackPressable,
             onError = ::showSnackBarError)
         this.header = header
         actions = DetailActions(this, binding, header, hosts).also { it.setup() }
+        styleDetailTabBar()
         tabs = DetailTabsController(this, binding.viewPager, binding.tabLayout,
             binding.relatedItemsLayout, vm.tabsState, hosts)
         playerView.updateStickyPlayerMode()
@@ -839,5 +848,49 @@ class VideoDetailFragment : BaseStateFragment<StreamInfo>(), BackPressable,
             player?.setRecovery()
             openVideoPlayerAutoFullscreen()
         }
+    }
+
+    private fun styleDetailTabBar() {
+        val ctx = requireContext()
+        val dm = ctx.resources.displayMetrics
+        fun dp(v: Int): Int = Math.round(
+            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), dm)
+        )
+        val isLight = ThemeHelper.isLightThemeSelected(ctx)
+        val accent = ThemeHelper.resolveColorFromAttr(ctx, android.R.attr.colorAccent)
+
+        val pillBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(28).toFloat()
+            if (isLight) {
+                setColor(Color.parseColor("#ECF7F7FA"))
+                setStroke(dp(1), Color.parseColor("#1F000000"))
+            } else {
+                setColor(Color.parseColor("#E61C1C20"))
+                setStroke(dp(1), Color.parseColor("#26FFFFFF"))
+            }
+        }
+        val tabLayout = binding.tabLayout
+        tabLayout.background = pillBg
+        tabLayout.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, view.height / 2f)
+            }
+        }
+        tabLayout.clipToOutline = true
+
+        val indicatorColor = if (isLight) {
+            ColorUtils.setAlphaComponent(accent, 28)
+        } else {
+            Color.parseColor("#24FFFFFF")
+        }
+        tabLayout.setSelectedTabIndicatorColor(indicatorColor)
+
+        val inactive = if (isLight) Color.parseColor("#991C1C1E") else Color.parseColor("#A6FFFFFF")
+        val states = arrayOf(
+            intArrayOf(android.R.attr.state_selected),
+            intArrayOf()
+        )
+        tabLayout.tabIconTint = ColorStateList(states, intArrayOf(accent, inactive))
     }
 }

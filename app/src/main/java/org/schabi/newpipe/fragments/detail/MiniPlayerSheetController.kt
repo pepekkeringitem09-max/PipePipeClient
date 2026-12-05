@@ -1,6 +1,12 @@
 package org.schabi.newpipe.fragments.detail
 
 import android.view.View
+import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
+import android.view.ViewOutlineProvider
+import org.schabi.newpipe.util.ThemeHelper
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
@@ -93,6 +99,7 @@ class MiniPlayerSheetController(
 
         behavior.addBottomSheetCallback(sheetCallback)
         activity.supportFragmentManager.addOnBackStackChangedListener(backStackListener)
+        styleMiniPlayerPill()
         setupOverlayClicks()
     }
 
@@ -182,6 +189,10 @@ class MiniPlayerSheetController(
                 moveFocusToMainFragment(false)
                 manageSpaceAtTheBottom(false)
                 behavior.peekHeight = peekHeight
+                binding.videoItemDetail.setBackgroundColor(
+                    ThemeHelper.resolveColorFromAttr(activity, android.R.attr.windowBackground)
+                )
+                binding.detailMainContent.visibility = View.VISIBLE
                 // The overlay buttons are on top of the player buttons: disable them
                 applyOverlayForState(newState)
                 playerView.hideSystemUiIfNeeded()
@@ -194,6 +205,8 @@ class MiniPlayerSheetController(
                 manageSpaceAtTheBottom(false)
                 behavior.peekHeight = peekHeight
                 applyOverlayForState(newState)
+                binding.videoItemDetail.setBackgroundColor(Color.TRANSPARENT)
+                binding.detailMainContent.visibility = View.INVISIBLE
                 if (player != null) {
                     if (player.isFullscreen) {
                         // Minimized by swiping down inside fullscreen: the player view must leave
@@ -206,6 +219,10 @@ class MiniPlayerSheetController(
                 }
             }
             BottomSheetBehavior.STATE_DRAGGING, BottomSheetBehavior.STATE_SETTLING -> {
+                binding.videoItemDetail.setBackgroundColor(
+                    ThemeHelper.resolveColorFromAttr(activity, android.R.attr.windowBackground)
+                )
+                binding.detailMainContent.visibility = View.VISIBLE
                 overlay.root.visibility = View.VISIBLE
                 if (player?.isFullscreen == true) {
                     playerView.showSystemUi()
@@ -246,7 +263,7 @@ class MiniPlayerSheetController(
      */
     private fun manageSpaceAtTheBottom(showMore: Boolean) {
         val holder = activity.findViewById<ViewGroup>(R.id.fragment_holder)
-        val newBottomPadding = if (showMore) 0 else peekHeight
+        val newBottomPadding = 0
         if (holder.paddingBottom != newBottomPadding) {
             holder.setPadding(holder.paddingLeft, holder.paddingTop, holder.paddingRight,
                 newBottomPadding)
@@ -262,6 +279,12 @@ class MiniPlayerSheetController(
         // slideOffset < 0 when the mini player is about to be closed by a swipe
         if (appBarBehavior == null || slideOffset < 0) {
             return
+        }
+        if (slideOffset > 0.02f) {
+            binding.videoItemDetail.setBackgroundColor(
+                ThemeHelper.resolveColorFromAttr(activity, android.R.attr.windowBackground)
+            )
+            binding.detailMainContent.visibility = View.VISIBLE
         }
         if (slideOffset < 1) {
             overlay.root.visibility = View.VISIBLE
@@ -340,7 +363,7 @@ class MiniPlayerSheetController(
     }
 
     companion object {
-        private const val MAX_OVERLAY_ALPHA = 0.9f
+        private const val MAX_OVERLAY_ALPHA = 1.0f
 
         /** Settling or dragging states can't be restored: the target state is unknown. */
         @JvmStatic
@@ -349,5 +372,40 @@ class MiniPlayerSheetController(
             BottomSheetBehavior.STATE_HALF_EXPANDED, BottomSheetBehavior.STATE_HIDDEN -> state
             else -> BottomSheetBehavior.STATE_COLLAPSED
         }
+    }
+
+    private fun styleMiniPlayerPill() {
+        val ctx = fragment.requireContext()
+        val dm = ctx.resources.displayMetrics
+        fun dp(v: Int): Int = Math.round(
+            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), dm)
+        )
+
+        val isLight = ThemeHelper.isLightThemeSelected(ctx)
+        val pillBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(30).toFloat()
+            if (isLight) {
+                setColor(Color.parseColor("#ECF7F7FA"))
+                setStroke(dp(1), Color.parseColor("#1F000000"))
+            } else {
+                setColor(Color.parseColor("#E61C1C20"))
+                setStroke(dp(1), Color.parseColor("#26FFFFFF"))
+            }
+        }
+        overlay.miniPlayerPill.background = pillBg
+        overlay.miniPlayerPill.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, view.height / 2f)
+            }
+        }
+        overlay.miniPlayerPill.clipToOutline = true
+
+        overlay.overlayThumbnail.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, dp(14).toFloat())
+            }
+        }
+        overlay.overlayThumbnail.clipToOutline = true
     }
 }
