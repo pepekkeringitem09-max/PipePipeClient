@@ -51,6 +51,8 @@ import androidx.core.view.GravityCompat;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.util.TypedValue;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.view.WindowCompat;
@@ -1094,8 +1096,27 @@ public class MainActivity extends AppCompatActivity {
                 new int[]{android.R.attr.state_checked},
                 new int[]{}
         };
-        drawerLayoutBinding.navigation.setItemShapeFillColor(
-                new ColorStateList(states, new int[]{itemBoxSelected, itemBoxNormal}));
+        final int hInset = Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 14, getResources().getDisplayMetrics()));
+        final int vInset = Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 4, getResources().getDisplayMetrics()));
+        final float radiusPx = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 12, getResources().getDisplayMetrics());
+
+        final GradientDrawable normalShape = new GradientDrawable();
+        normalShape.setColor(itemBoxNormal);
+        normalShape.setCornerRadius(radiusPx);
+
+        final GradientDrawable checkedShape = new GradientDrawable();
+        checkedShape.setColor(itemBoxSelected);
+        checkedShape.setCornerRadius(radiusPx);
+
+        final StateListDrawable itemBg = new StateListDrawable();
+        itemBg.addState(new int[]{android.R.attr.state_checked},
+                new InsetDrawable(checkedShape, hInset, vInset, hInset, vInset));
+        itemBg.addState(new int[]{},
+                new InsetDrawable(normalShape, hInset, vInset, hInset, vInset));
+        drawerLayoutBinding.navigation.setItemBackground(itemBg);
         drawerLayoutBinding.navigation.setItemTextColor(
                 new ColorStateList(states, new int[]{textColor, textColor}));
         drawerLayoutBinding.navigation.setItemIconTintList(
