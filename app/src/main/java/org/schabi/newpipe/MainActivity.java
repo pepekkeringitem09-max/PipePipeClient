@@ -48,6 +48,12 @@ import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.view.GravityCompat;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.util.TypedValue;
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
@@ -169,6 +175,10 @@ public class MainActivity extends AppCompatActivity {
         } catch (final Exception e) {
             ErrorUtil.showUiErrorSnackbar(this, "Setting up drawer", e);
         }
+        applyModernToolbarTheme();
+        updateFragmentHolderTopMargin();
+        getSupportFragmentManager().addOnBackStackChangedListener(
+                this::updateFragmentHolderTopMargin);
         if (DeviceUtils.isTv(this)) {
             FocusOverlayView.setupFocusObserver(this);
         }
@@ -551,6 +561,7 @@ public class MainActivity extends AppCompatActivity {
         // Close drawer on return, and don't show animation,
         // so it looks like the drawer isn't open when the user returns to MainActivity
         mainBinding.getRoot().closeDrawer(GravityCompat.START, false);
+        applyModernToolbarTheme();
         try {
             final int selectedServiceId = ServiceHelper.getSelectedServiceId(this);
             final String selectedServiceName = NewPipe.getService(selectedServiceId)
@@ -961,6 +972,88 @@ public class MainActivity extends AppCompatActivity {
                     context.getSocketFactory());
         } catch (Exception e) { // should never happen
             e.printStackTrace();
+        }
+    }
+
+    private void applyModernToolbarTheme() {
+        final boolean isLight = ThemeHelper.isLightThemeSelected(this);
+        final boolean isBlack = ThemeHelper.isBlackThemeSelected(this);
+
+        final int statusColor;
+        final int topColor;
+        final int midColor;
+        final int fadeEndColor;
+        final int contentColor;
+
+        if (isLight) {
+            statusColor = Color.parseColor("#F2FFFFFF");
+            topColor = Color.parseColor("#F2FFFFFF");
+            midColor = Color.parseColor("#D6FFFFFF");
+            fadeEndColor = Color.parseColor("#00FFFFFF");
+            contentColor = Color.parseColor("#FF1C1C1E");
+        } else if (isBlack) {
+            statusColor = Color.parseColor("#F0000000");
+            topColor = Color.parseColor("#F0000000");
+            midColor = Color.parseColor("#D4000000");
+            fadeEndColor = Color.parseColor("#00000000");
+            contentColor = Color.WHITE;
+        } else {
+            statusColor = Color.parseColor("#F0141416");
+            topColor = Color.parseColor("#F0141416");
+            midColor = Color.parseColor("#D4141416");
+            fadeEndColor = Color.parseColor("#00141416");
+            contentColor = Color.WHITE;
+        }
+
+        getWindow().setStatusBarColor(statusColor);
+        final WindowInsetsControllerCompat insetsController =
+                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (insetsController != null) {
+            insetsController.setAppearanceLightStatusBars(isLight);
+        }
+
+        final GradientDrawable toolbarGradient = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{topColor, midColor});
+        toolbarLayoutBinding.toolbar.setBackground(toolbarGradient);
+
+        final GradientDrawable fadeGradient = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{midColor, fadeEndColor});
+        toolbarLayoutBinding.toolbarFade.setBackground(fadeGradient);
+
+        toolbarLayoutBinding.toolbar.setTitleTextColor(contentColor);
+        if (toggle != null) {
+            toggle.getDrawerArrowDrawable().setColor(contentColor);
+        }
+        if (toolbarLayoutBinding.toolbar.getOverflowIcon() != null) {
+            toolbarLayoutBinding.toolbar.getOverflowIcon().setTint(contentColor);
+        }
+    }
+
+    private void updateFragmentHolderTopMargin() {
+        final Fragment current = getSupportFragmentManager()
+                .findFragmentById(R.id.fragment_holder);
+        final boolean overlapToolbar = current instanceof MainFragment;
+
+        final ViewGroup.MarginLayoutParams params =
+                (ViewGroup.MarginLayoutParams) mainBinding.fragmentHolder.getLayoutParams();
+        final int targetTopMargin;
+        if (overlapToolbar) {
+            targetTopMargin = 0;
+        } else {
+            final TypedValue tv = new TypedValue();
+            if (getTheme().resolveAttribute(android.R.attr.actionBarSize, tv, true)) {
+                targetTopMargin = TypedValue.complexToDimensionPixelSize(
+                        tv.data, getResources().getDisplayMetrics());
+            } else {
+                targetTopMargin = Math.round(TypedValue.applyDimension(
+                        TypedValue.COMPLEX_UNIT_DIP, 56, getResources().getDisplayMetrics()));
+            }
+        }
+        if (params.topMargin != targetTopMargin) {
+            params.topMargin = targetTopMargin;
+            mainBinding.fragmentHolder.setLayoutParams(params);
         }
     }
 }
