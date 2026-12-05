@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="?attr/actionBarSize"
+    android:paddingEnd="6dp">
+
+    <org.schabi.newpipe.views.NewPipeEditText
+        android:id="@+id/toolbar_search_edit_text"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_gravity="center_vertical"
+        android:layout_marginEnd="96dp"
+        android:background="@drawable/bg_liquid_glass_pill"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:hint="@string/search"
+        android:imeOptions="actionSearch|flagNoFullscreen"
+        android:inputType="textFilter|textNoSuggestions"
+        android:maxLines="1"
+        android:nextFocusDown="@+id/suggestions_list"
+        android:paddingHorizontal="16dp"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textColorHint="?android:attr/textColorSecondary"
+        android:textSize="14sp"
+        tools:ignore="RtlHardcoded" />
+
+    <FrameLayout
+        android:id="@+id/toolbar_search_filter"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginEnd="46dp"
+        android:background="@drawable/bg_liquid_glass_circle"
+        android:contentDescription="@string/filter"
+        android:focusable="true"
+        android:visibility="gone"
+        tools:ignore="RtlHardcoded"
+        tools:visibility="visible">
+
+        <ImageView
+            android:id="@+id/toolbar_search_filter_icon"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/filter"
+            android:scaleType="fitCenter"
+            app:srcCompat="@drawable/ic_filter_list"
+            app:tint="?android:attr/textColorPrimary"
+            tools:ignore="RtlHardcoded" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/toolbar_search_submit"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:layout_gravity="end|center_vertical"
+        android:background="@drawable/bg_liquid_glass_circle"
+        android:contentDescription="@string/search"
+        android:focusable="true"
+        android:visibility="gone"
+        tools:ignore="RtlHardcoded"
+        tools:visibility="visible">
+
+        <ImageView
+            android:id="@+id/toolbar_search_submit_icon"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/search"
+            android:scaleType="fitCenter"
+            app:srcCompat="@drawable/ic_search"
+            app:tint="?android:attr/textColorPrimary"
+            tools:ignore="RtlHardcoded" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/toolbar_search_clear"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:layout_gravity="end|center_vertical"
+        android:background="@drawable/bg_liquid_glass_circle"
+        android:contentDescription="@string/clear"
+        android:focusable="true"
+        tools:ignore="RtlHardcoded">
+
+        <ImageView
+            android:id="@+id/toolbar_search_clear_icon"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/search"
+            android:scaleType="fitCenter"
+            app:srcCompat="@drawable/ic_close"
+            app:tint="?android:attr/textColorPrimary"
+            tools:ignore="RtlHardcoded" />
+    </FrameLayout>
+
+</FrameLayout>
