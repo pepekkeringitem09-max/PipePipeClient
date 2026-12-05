@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<org.schabi.newpipe.views.PlaylistControlLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingHorizontal="10dp"
+    android:paddingVertical="6dp"
+    android:visibility="invisible"
+    tools:visibility="visible">
+
+    <LinearLayout
+        android:id="@+id/playlist_ctrl_play_bg_button"
+        android:layout_width="0dp"
+        android:layout_height="40dp"
+        android:layout_marginEnd="6dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_liquid_glass_pill"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingHorizontal="10dp">
+
+        <org.schabi.newpipe.views.NewPipeTextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:drawablePadding="6dp"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:text="@string/controls_background_title"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="12sp"
+            app:drawableLeftCompat="@drawable/ic_headset"
+            app:drawableStartCompat="@drawable/ic_headset"
+            app:drawableTint="?android:attr/textColorPrimary" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/playlist_ctrl_play_all_button"
+        android:layout_width="0dp"
+        android:layout_height="40dp"
+        android:layout_marginHorizontal="4dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_liquid_glass_pill"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingHorizontal="10dp">
+
+        <org.schabi.newpipe.views.NewPipeTextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:text="@string/play_all"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/playlist_ctrl_play_popup_button"
+        android:layout_width="0dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_liquid_glass_pill"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingHorizontal="10dp">
+
+        <org.schabi.newpipe.views.NewPipeTextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:drawablePadding="6dp"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:text="@string/controls_popup_title"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="12sp"
+            app:drawableLeftCompat="@drawable/ic_picture_in_picture"
+            app:drawableStartCompat="@drawable/ic_picture_in_picture"
+            app:drawableTint="?android:attr/textColorPrimary" />
+    </LinearLayout>
+</org.schabi.newpipe.views.PlaylistControlLayout>
