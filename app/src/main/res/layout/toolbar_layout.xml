@@ -10,10 +10,10 @@
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorPrimary"
+        android:background="@android:color/transparent"
         android:gravity="center_vertical"
         android:minHeight="?attr/actionBarSize"
-        android:theme="@style/ToolbarTheme">
+        android:theme="@style/ContrastToolbarTheme">
 
         <include
             android:id="@+id/toolbar_search_container"
@@ -22,5 +22,10 @@
             tools:visibility="visible" />
 
     </androidx.appcompat.widget.Toolbar>
+
+    <View
+        android:id="@+id/toolbar_fade"
+        android:layout_width="match_parent"
+        android:layout_height="18dp" />
 
 </LinearLayout>
