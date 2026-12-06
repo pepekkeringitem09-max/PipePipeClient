@@ -1,131 +1,132 @@
 package org.schabi.newpipe.views;
 
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RenderEffect;
-import android.graphics.Shader;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 /**
- * Produces a silky-smooth ambient light glow bitmap from a source thumbnail or banner
- * without blocky pixelation across all Android versions.
+ * Gives an {@link ImageView} a smooth ambient light glow derived from a thumbnail or banner.
+ *
+ * <p>Only a small grid of average colours is taken from the source and drawn as gradients by
+ * {@link AmbientGlowDrawable}. No blurred bitmap is stretched any more, so there are no visible
+ * pixels or banding on any Android version (including Android 11, which has no RenderEffect).
  */
 public final class AmbientBlurHelper {
+
+    /** Width the source is reduced to before averaging; plenty for a handful of colours. */
+    private static final int SAMPLE_WIDTH = 48;
 
     private AmbientBlurHelper() {
     }
 
     public static void applyAmbientGlow(@NonNull final ImageView target,
                                         @NonNull final Bitmap source) {
-        if (source.isRecycled() || source.getWidth() <= 0 || source.getHeight() <= 0) {
+        final int[] colors = sampleColors(source);
+        if (colors == null) {
             return;
         }
-        // Downscale moderately (not too tiny) so colors stay smooth without visible pixel blocks
-        final int w = 180;
-        final int h = Math.max(48, Math.round(180f * source.getHeight() / source.getWidth()));
-        final Bitmap scaled = Bitmap.createScaledBitmap(source, w, h, true);
-        final Bitmap blurred = fastBoxBlur(scaled, 20);
-        if (scaled != blurred && !scaled.isRecycled()) {
-            scaled.recycle();
+        final Drawable current = target.getDrawable();
+        if (current instanceof AmbientGlowDrawable) {
+            ((AmbientGlowDrawable) current).transitionTo(colors);
+        } else {
+            final AmbientGlowDrawable glow = new AmbientGlowDrawable();
+            glow.transitionTo(colors);
+            target.setImageDrawable(glow);
         }
-        target.setImageBitmap(blurred);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            target.setRenderEffect(
-                    RenderEffect.createBlurEffect(95f, 95f, Shader.TileMode.CLAMP));
+            // A leftover blur from the previous implementation would smear the gradients
+            target.setRenderEffect(null);
         }
     }
 
-    private static Bitmap fastBoxBlur(@NonNull final Bitmap src, final int radius) {
-        // Two-pass separable box blur for smooth gradient-like glow on all API levels
-        final Bitmap working = src.copy(Bitmap.Config.ARGB_8888, true);
-        final int w = working.getWidth();
-        final int h = working.getHeight();
-        final int[] pixels = new int[w * h];
-        final int[] temp = new int[w * h];
-        working.getPixels(pixels, 0, w, 0, 0, w, h);
-
-        for (int pass = 0; pass < 3; pass++) {
-            blurHorizontal(pixels, temp, w, h, radius);
-            blurVertical(temp, pixels, w, h, radius);
+    /**
+     * One colour per glow cell, row by row. The first row is taken from the bottom of the source,
+     * because it is the row that touches the video or banner the glow comes out of.
+     */
+    @Nullable
+    private static int[] sampleColors(@NonNull final Bitmap source) {
+        if (source.isRecycled() || source.getWidth() <= 0 || source.getHeight() <= 0) {
+            return null;
         }
-
-        final Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        out.setPixels(pixels, 0, w, 0, 0, w, h);
-        working.recycle();
-
-        // Draw softly onto a slightly larger canvas with bilinear filter for extra smoothness
-        final Bitmap smooth = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        final Canvas canvas = new Canvas(smooth);
-        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        canvas.drawBitmap(out, 0, 0, paint);
-        out.recycle();
-        return smooth;
-    }
-
-    private static void blurHorizontal(final int[] src, final int[] dst,
-                                       final int w, final int h, final int r) {
-        final int div = r * 2 + 1;
-        for (int y = 0; y < h; y++) {
-            final int rowOffset = y * w;
-            int rSum = 0;
-            int gSum = 0;
-            int bSum = 0;
-            for (int i = -r; i <= r; i++) {
-                final int c = src[rowOffset + clamp(i, 0, w - 1)];
-                rSum += (c >> 16) & 0xFF;
-                gSum += (c >> 8) & 0xFF;
-                bSum += c & 0xFF;
+        Bitmap software = source;
+        boolean ownsSoftware = false;
+        Bitmap small = null;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    && source.getConfig() == Bitmap.Config.HARDWARE) {
+                // Hardware bitmaps cannot be read pixel by pixel
+                software = source.copy(Bitmap.Config.ARGB_8888, false);
+                ownsSoftware = true;
+                if (software == null) {
+                    return null;
+                }
             }
-            for (int x = 0; x < w; x++) {
-                dst[rowOffset + x] = (0xFF << 24)
-                        | ((rSum / div) << 16)
-                        | ((gSum / div) << 8)
-                        | (bSum / div);
-                final int outIdx = rowOffset + clamp(x - r, 0, w - 1);
-                final int inIdx = rowOffset + clamp(x + r + 1, 0, w - 1);
-                final int cOut = src[outIdx];
-                final int cIn = src[inIdx];
-                rSum += ((cIn >> 16) & 0xFF) - ((cOut >> 16) & 0xFF);
-                gSum += ((cIn >> 8) & 0xFF) - ((cOut >> 8) & 0xFF);
-                bSum += (cIn & 0xFF) - (cOut & 0xFF);
-            }
-        }
-    }
+            final int cols = AmbientGlowDrawable.COLUMNS;
+            final int rows = AmbientGlowDrawable.ROWS;
+            final int w = SAMPLE_WIDTH;
+            final int h = Math.max(rows * 2,
+                    Math.round(w * (float) software.getHeight() / software.getWidth()));
+            small = Bitmap.createScaledBitmap(software, w, h, true);
+            final int[] pixels = new int[w * h];
+            small.getPixels(pixels, 0, w, 0, 0, w, h);
 
-    private static void blurVertical(final int[] src, final int[] dst,
-                                     final int w, final int h, final int r) {
-        final int div = r * 2 + 1;
-        for (int x = 0; x < w; x++) {
-            int rSum = 0;
-            int gSum = 0;
-            int bSum = 0;
-            for (int i = -r; i <= r; i++) {
-                final int c = src[clamp(i, 0, h - 1) * w + x];
-                rSum += (c >> 16) & 0xFF;
-                gSum += (c >> 8) & 0xFF;
-                bSum += c & 0xFF;
+            final int[] colors = new int[AmbientGlowDrawable.CELLS];
+            for (int row = 0; row < rows; row++) {
+                final int sourceRow = rows - 1 - row;
+                final int y0 = sourceRow * h / rows;
+                final int y1 = Math.max(y0 + 1, (sourceRow + 1) * h / rows);
+                for (int col = 0; col < cols; col++) {
+                    final int x0 = col * w / cols;
+                    final int x1 = Math.max(x0 + 1, (col + 1) * w / cols);
+                    colors[row * cols + col] = boost(average(pixels, w, x0, x1, y0, y1));
+                }
             }
-            for (int y = 0; y < h; y++) {
-                dst[y * w + x] = (0xFF << 24)
-                        | ((rSum / div) << 16)
-                        | ((gSum / div) << 8)
-                        | (bSum / div);
-                final int outIdx = clamp(y - r, 0, h - 1) * w + x;
-                final int inIdx = clamp(y + r + 1, 0, h - 1) * w + x;
-                final int cOut = src[outIdx];
-                final int cIn = src[inIdx];
-                rSum += ((cIn >> 16) & 0xFF) - ((cOut >> 16) & 0xFF);
-                gSum += ((cIn >> 8) & 0xFF) - ((cOut >> 8) & 0xFF);
-                bSum += (cIn & 0xFF) - (cOut & 0xFF);
+            return colors;
+        } catch (final RuntimeException | OutOfMemoryError e) {
+            // The glow is decoration: never let it take the page down
+            return null;
+        } finally {
+            if (small != null && small != software && small != source && !small.isRecycled()) {
+                small.recycle();
+            }
+            if (ownsSoftware && software != null && !software.isRecycled()) {
+                software.recycle();
             }
         }
     }
 
-    private static int clamp(final int v, final int min, final int max) {
-        return Math.max(min, Math.min(max, v));
+    private static int average(@NonNull final int[] pixels, final int width, final int x0,
+                               final int x1, final int y0, final int y1) {
+        long r = 0;
+        long g = 0;
+        long b = 0;
+        int count = 0;
+        for (int y = y0; y < y1; y++) {
+            for (int x = x0; x < x1; x++) {
+                final int c = pixels[y * width + x];
+                r += Color.red(c);
+                g += Color.green(c);
+                b += Color.blue(c);
+                count++;
+            }
+        }
+        if (count == 0) {
+            return Color.BLACK;
+        }
+        return Color.rgb((int) (r / count), (int) (g / count), (int) (b / count));
+    }
+
+    /** Makes the glow livelier than the plain average, without turning dark videos neon. */
+    private static int boost(final int color) {
+        final float[] hsv = new float[3];
+        Color.colorToHSV(color, hsv);
+        hsv[1] = Math.min(1f, hsv[1] * 1.35f);
+        hsv[2] = Math.max(0.2f, Math.min(1f, hsv[2] * 1.15f));
+        return Color.HSVToColor(hsv);
     }
 }
