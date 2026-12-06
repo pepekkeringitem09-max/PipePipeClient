@@ -56,7 +56,7 @@ public class CustomBottomSheetBehavior extends BottomSheetBehavior<FrameLayout> 
         }
 
         if (getState() == BottomSheetBehavior.STATE_COLLAPSED) {
-            final float pillBottom = child.getTop() + TypedValue.applyDimension(
+            final float pillBottom = child.getTop() + child.getTranslationY() + TypedValue.applyDimension(
                     TypedValue.COMPLEX_UNIT_DIP, 72,
                     parent.getResources().getDisplayMetrics());
             if (event.getY() > pillBottom) {
@@ -105,7 +105,7 @@ public class CustomBottomSheetBehavior extends BottomSheetBehavior<FrameLayout> 
                                 @NonNull final FrameLayout child,
                                 @NonNull final MotionEvent event) {
         if (getState() == BottomSheetBehavior.STATE_COLLAPSED) {
-            final float pillBottom = child.getTop() + TypedValue.applyDimension(
+            final float pillBottom = child.getTop() + child.getTranslationY() + TypedValue.applyDimension(
                     TypedValue.COMPLEX_UNIT_DIP, 72,
                     parent.getResources().getDisplayMetrics());
             if (event.getY() > pillBottom) {
