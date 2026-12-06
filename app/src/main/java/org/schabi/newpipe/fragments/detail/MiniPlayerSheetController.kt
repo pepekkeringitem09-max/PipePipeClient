@@ -75,6 +75,29 @@ class MiniPlayerSheetController(
     private var initialized = false
 
     /**
+     * Safety net for the collapsed look. While the sheet is collapsed ONLY the bar may be visible:
+     * if the page content (the pinned video) shows up behind it, it covers the floating bottom bar
+     * and swallows its taps. Whatever code path makes it visible, this puts it back right after
+     * the next layout pass.
+     */
+    private var collapsedGuardPosted = false
+    private val collapsedGuardRunnable = Runnable {
+        collapsedGuardPosted = false
+        if (behavior.state == BottomSheetBehavior.STATE_COLLAPSED &&
+            isCollapsedAppearanceBroken()) {
+            ensureCollapsedVisualState()
+        }
+    }
+    private val collapsedGuard = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        if (!collapsedGuardPosted && behavior.state == BottomSheetBehavior.STATE_COLLAPSED &&
+            isCollapsedAppearanceBroken()) {
+            collapsedGuardPosted = true
+            // Not fixed inline: changing visibility during a layout pass is not allowed
+            binding.root.post(collapsedGuardRunnable)
+        }
+    }
+
+    /**
      * [FloatingUiState] only holds its listener weakly, so this strong reference is what keeps the
      * notifications alive. It is unregistered in [release].
      */
@@ -123,6 +146,7 @@ class MiniPlayerSheetController(
         activity.supportFragmentManager.addOnBackStackChangedListener(backStackListener)
         styleMiniPlayerPill()
         setupOverlayClicks()
+        binding.root.addOnLayoutChangeListener(collapsedGuard)
         FloatingUiState.setListener(floatingUiListener)
         initialized = true
     }
@@ -192,6 +216,9 @@ class MiniPlayerSheetController(
     fun release() {
         FloatingUiState.clearListener(floatingUiListener)
         cancelTransition()
+        binding.root.removeOnLayoutChangeListener(collapsedGuard)
+        binding.root.removeCallbacks(collapsedGuardRunnable)
+        collapsedGuardPosted = false
         behavior.removeBottomSheetCallback(sheetCallback)
         activity.supportFragmentManager.removeOnBackStackChangedListener(backStackListener)
         pendingLayoutListener?.let {
@@ -221,7 +248,7 @@ class MiniPlayerSheetController(
                 cancelTransition()
                 (binding.root.parent as? View)?.translationY = 0f
                 binding.videoItemDetail.clipBounds = null
-                binding.stickyPlayerContainer.visibility = View.VISIBLE
+                playerView.syncStickyContainerVisibility()
                 binding.detailMainContent.visibility = View.VISIBLE
                 // The overlay buttons are on top of the player buttons: disable them
                 applyOverlayForState(newState)
@@ -260,7 +287,7 @@ class MiniPlayerSheetController(
                     ThemeHelper.resolveColorFromAttr(activity, android.R.attr.windowBackground)
                 )
                 binding.videoItemDetail.clipBounds = null
-                binding.stickyPlayerContainer.visibility = View.VISIBLE
+                playerView.syncStickyContainerVisibility()
                 binding.detailMainContent.visibility = View.VISIBLE
                 overlay.root.visibility = View.VISIBLE
                 if (player?.isFullscreen == true) {
@@ -350,6 +377,8 @@ class MiniPlayerSheetController(
             overlay.root.alpha = MAX_OVERLAY_ALPHA
             setOverlayElementsClickable(true)
             setOverlayLook(0f)
+            // A silently restored collapsed sheet never gets onStateChanged: hide the page here
+            ensureCollapsedVisualState()
         } else {
             // The translucent bar must not stay over the page in the other states
             overlay.root.alpha = 0f
@@ -455,6 +484,11 @@ class MiniPlayerSheetController(
         }
         overlay.overlayThumbnail.clipToOutline = true
     }
+
+    private fun isCollapsedAppearanceBroken(): Boolean =
+        binding.stickyPlayerContainer.visibility != View.GONE ||
+            binding.detailMainContent.visibility != View.GONE ||
+            binding.videoItemDetail.clipBounds == null
 
     fun ensureCollapsedVisualState() {
         if (behavior.state != BottomSheetBehavior.STATE_COLLAPSED) {

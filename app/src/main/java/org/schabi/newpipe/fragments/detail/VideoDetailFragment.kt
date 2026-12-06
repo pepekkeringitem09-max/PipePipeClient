@@ -313,12 +313,13 @@ class VideoDetailFragment : BaseStateFragment<StreamInfo>(), BackPressable,
 
     override fun onResume() {
         super.onResume()
-        sheet?.ensureCollapsedVisualState()
         updateAmbientLightFromThumbnail()
         DetailPlayerEvents.detailResumed()
         playerView?.setupBrightness()
         tabs?.onResume()
         playerView?.updateStickyPlayerMode()
+        // Last on purpose: whatever the steps above showed, a collapsed page must look collapsed
+        sheet?.ensureCollapsedVisualState()
     }
 
     override fun onPause() {
@@ -950,10 +951,13 @@ class VideoDetailFragment : BaseStateFragment<StreamInfo>(), BackPressable,
     private fun setupAmbientLightFade() {
         val ctx = context ?: return
         val bg = ThemeHelper.resolveColorFromAttr(ctx, android.R.attr.windowBackground)
-        val transparentBg = Color.argb(0, Color.red(bg), Color.green(bg), Color.blue(bg))
+        fun bgWithAlpha(alpha: Int) =
+            Color.argb(alpha, Color.red(bg), Color.green(bg), Color.blue(bg))
+        // Eased in four steps (instead of one linear ramp) so the glow melts into the page
+        // without a visible edge or banding
         binding.ambientLightFade?.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(transparentBg, bg)
+            intArrayOf(bgWithAlpha(0), bgWithAlpha(40), bgWithAlpha(150), bg)
         )
         binding.detailThumbnailRootLayout.detailThumbnailImageView.postDelayed(
             { updateAmbientLightFromThumbnail() },

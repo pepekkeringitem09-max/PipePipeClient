@@ -235,9 +235,21 @@ class DetailPlayerViewHost(
         moveThumbnailTo(
             if (stickyPlayerEnabled) binding.stickyPlayerContainer
             else binding.detailThumbnailContainer)
-        binding.stickyPlayerContainer.visibility =
-            if (stickyPlayerEnabled) View.VISIBLE else View.GONE
+        syncStickyContainerVisibility()
         updateStickyPlayerLayout(thumbnail.root.height)
+    }
+
+    /**
+     * The container with the pinned player is the only thing of the page that holds the video
+     * surface, so it must NEVER be visible while the page is collapsed into the mini player:
+     * it would show the top of the video behind the bar and, being touchable, swallow the taps
+     * meant for the floating bottom bar underneath. Everything that shows or hides it goes
+     * through here so the sheet state is always respected.
+     */
+    fun syncStickyContainerVisibility() {
+        val collapsed = host.sheetState == BottomSheetBehavior.STATE_COLLAPSED
+        binding.stickyPlayerContainer.visibility =
+            if (stickyPlayerEnabled && !collapsed) View.VISIBLE else View.GONE
     }
 
     fun showSystemUi() {
