@@ -43,10 +43,13 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
 
+                <!-- match_parent: the glow must follow the height of the content on top of it.
+                     A fixed 280dp made this pinned block taller than its content and left an
+                     empty box between the action buttons and the related videos. -->
                 <ImageView
                     android:id="@+id/ambient_light_image"
                     android:layout_width="match_parent"
-                    android:layout_height="280dp"
+                    android:layout_height="match_parent"
                     android:alpha="0.48"
                     android:scaleType="centerCrop"
                     tools:ignore="ContentDescription" />
@@ -54,7 +57,7 @@
                 <View
                     android:id="@+id/ambient_light_fade"
                     android:layout_width="match_parent"
-                    android:layout_height="280dp" />
+                    android:layout_height="match_parent" />
 
                 <include
                     android:id="@+id/detail_content_root_layout"
