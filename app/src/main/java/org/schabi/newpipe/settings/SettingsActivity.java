@@ -5,6 +5,7 @@ import static org.schabi.newpipe.util.Localization.assureCorrectAppLanguage;
 import android.content.Context;
 import android.os.Bundle;
 import android.graphics.Color;
+import android.view.ViewGroup;
 import android.graphics.drawable.GradientDrawable;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
