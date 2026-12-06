@@ -117,7 +117,6 @@ public class MainFragment extends BaseFragment
                 if (binding != null) {
                     binding.floatingBottomNav.setSelectedIndex(position, true);
                     binding.floatingBottomNav.setCollapsed(false, true);
-                    FloatingUiState.setBottomNavCollapsed(false);
                     closeToolbarFilterOnIdle = true;
                     updateTitleForTab(position);
                 }
@@ -155,7 +154,14 @@ public class MainFragment extends BaseFragment
     @Override
     public void onPause() {
         super.onPause();
-        FloatingUiState.setMainScreenVisible(false);
+        // The app going to the background also pauses this fragment, but the main screen is still
+        // the visible one: hiding it here made the mini player drop and bounce back on return.
+        // Only report "hidden" when another screen has really replaced this one.
+        final Fragment current = activity.getSupportFragmentManager()
+                .findFragmentById(R.id.fragment_holder);
+        if (current != this) {
+            FloatingUiState.setMainScreenVisible(false);
+        }
     }
 
     @Override
@@ -251,12 +257,13 @@ public class MainFragment extends BaseFragment
                         if (binding == null) {
                             return;
                         }
+                        // FloatingBottomNavView publishes its own state to FloatingUiState, so
+                        // the mini player only follows what the bar really did (it ignores
+                        // the request when there is a single tab).
                         if (dy > 8 && !binding.floatingBottomNav.isCollapsed()) {
                             binding.floatingBottomNav.setCollapsed(true, true);
-                            FloatingUiState.setBottomNavCollapsed(true);
                         } else if (dy < -8 && binding.floatingBottomNav.isCollapsed()) {
                             binding.floatingBottomNav.setCollapsed(false, true);
-                            FloatingUiState.setBottomNavCollapsed(false);
                         }
                     }
                 });
