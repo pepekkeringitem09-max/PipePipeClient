@@ -24,6 +24,7 @@ import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import org.schabi.newpipe.util.ThemeHelper;
+import org.schabi.newpipe.views.AmbientBlurHelper;
 
 import android.view.ViewGroup;
 import android.widget.Toast;
@@ -580,21 +581,17 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
             return;
         }
         final int bg = ThemeHelper.resolveColorFromAttr(
-                requireContext(), R.attr.contrast_background_color);
+                requireContext(), android.R.attr.windowBackground);
         final int transparentBg = Color.argb(0, Color.red(bg), Color.green(bg), Color.blue(bg));
+        final int midBg = Color.argb(145, Color.red(bg), Color.green(bg), Color.blue(bg));
         fadeView.setBackground(new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{transparentBg, bg}));
+                new int[]{transparentBg, midBg, bg}));
 
         if (bannerView.getDrawable() instanceof BitmapDrawable) {
             final Bitmap bmp = ((BitmapDrawable) bannerView.getDrawable()).getBitmap();
             if (bmp != null && !bmp.isRecycled()) {
-                final Bitmap tiny = Bitmap.createScaledBitmap(bmp, 24, 8, true);
-                ambientView.setImageBitmap(tiny);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    ambientView.setRenderEffect(
-                            RenderEffect.createBlurEffect(60f, 60f, Shader.TileMode.CLAMP));
-                }
+                AmbientBlurHelper.applyAmbientGlow(ambientView, bmp);
             }
         }
     }
