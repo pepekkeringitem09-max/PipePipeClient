@@ -285,6 +285,9 @@ public class FloatingBottomNavView extends FrameLayout {
             return;
         }
         isCollapsed = collapsed;
+        // Single source of truth: every collapse/expand (scroll, tap on the collapsed pill, page
+        // change) reaches the mini player through here, so the two can never get out of sync.
+        FloatingUiState.setBottomNavCollapsed(collapsed);
 
         if (!isCollapsed && expandedWidthPx <= collapsedSizePx) {
             // Restore full weighted layout directly

@@ -21,10 +21,26 @@ public final class FloatingUiState {
     private FloatingUiState() {
     }
 
+    /**
+     * The listener is only weakly referenced (to never leak a fragment), so the caller MUST keep
+     * its own strong reference to it for as long as it wants to be notified, and call
+     * {@link #clearListener(Listener)} when done. An inline lambda would be garbage collected
+     * and the notifications would silently stop.
+     */
     public static void setListener(@Nullable final Listener listener) {
         listenerRef = new WeakReference<>(listener);
         if (listener != null) {
             listener.onFloatingUiStateChanged(mainScreenVisible, bottomNavCollapsed);
+        }
+    }
+
+    /**
+     * Unregisters {@code listener}, but only if it is still the registered one, so a stale owner
+     * releasing late can never remove the listener of a newer owner.
+     */
+    public static void clearListener(@Nullable final Listener listener) {
+        if (listener != null && listenerRef.get() == listener) {
+            listenerRef = new WeakReference<>(null);
         }
     }
 
