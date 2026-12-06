@@ -21,7 +21,6 @@ import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
 import android.os.Build
-import android.view.ViewGroup
 import androidx.core.widget.NestedScrollView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
@@ -951,7 +950,7 @@ class VideoDetailFragment : BaseStateFragment<StreamInfo>(), BackPressable,
         val ctx = context ?: return
         val bg = ThemeHelper.resolveColorFromAttr(ctx, android.R.attr.windowBackground)
         val transparentBg = Color.argb(0, Color.red(bg), Color.green(bg), Color.blue(bg))
-        binding.ambientLightFade.background = GradientDrawable(
+        binding.ambientLightFade?.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(transparentBg, bg)
         )
@@ -966,9 +965,9 @@ class VideoDetailFragment : BaseStateFragment<StreamInfo>(), BackPressable,
         val drawable = binding.detailThumbnailRootLayout.detailThumbnailImageView.drawable
         if (drawable is BitmapDrawable && drawable.bitmap != null && !drawable.bitmap.isRecycled) {
             val tiny = Bitmap.createScaledBitmap(drawable.bitmap, 24, 14, true)
-            binding.ambientLightImage.setImageBitmap(tiny)
+            binding.ambientLightImage?.setImageBitmap(tiny)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                binding.ambientLightImage.setRenderEffect(
+                binding.ambientLightImage?.setRenderEffect(
                     RenderEffect.createBlurEffect(65f, 65f, Shader.TileMode.CLAMP)
                 )
             }
