@@ -12,6 +12,7 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.graphics.Color;
+import android.graphics.Outline;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.Fragment;
@@ -25,8 +26,10 @@ import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import org.schabi.newpipe.util.ThemeHelper;
 import org.schabi.newpipe.views.AmbientBlurHelper;
+import org.schabi.newpipe.views.LiquidGlassDrawable;
 
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -474,37 +477,41 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
         monitorSubscription();
     }
 
+    /**
+     * Liquid glass tab bar: one translucent capsule holds all the tabs and a glossy pill slides
+     * under the selected one. Everything is drawn by {@link LiquidGlassDrawable}, so it looks the
+     * same on Android 11 as on newer versions.
+     */
     private void styleChannelTabs() {
-        final boolean isLight = ThemeHelper.isLightThemeSelected(requireContext());
-        final boolean isBlack = ThemeHelper.isBlackThemeSelected(requireContext());
-        final int bgColor = isLight
-                ? Color.parseColor("#F2FFFFFF")
-                : (isBlack ? Color.parseColor("#F0000000") : Color.parseColor("#F0141416"));
-        final int fadeMid = isLight
-                ? Color.parseColor("#B8FFFFFF")
-                : (isBlack ? Color.parseColor("#B8000000") : Color.parseColor("#B8141416"));
-        final int fadeEnd = isLight
-                ? Color.parseColor("#00FFFFFF")
-                : (isBlack ? Color.parseColor("#00000000") : Color.parseColor("#00141416"));
-        binding.tabLayout.setBackground(new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{bgColor, fadeMid, fadeEnd}));
-        binding.tabLayout.setSelectedTabIndicatorColor(
-                isLight ? Color.parseColor("#24000000") : Color.parseColor("#2EFFFFFF"));
+        final Context context = requireContext();
+        final boolean isLight = ThemeHelper.isLightThemeSelected(context);
+
+        binding.tabLayout.setBackground(
+                new LiquidGlassDrawable(context, isLight, LiquidGlassDrawable.Style.CONTAINER));
+        // Cuts the scrolling tabs to the capsule, like FloatingBottomNavView does
+        binding.tabLayout.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(final View view, final Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                        view.getHeight() / 2f);
+            }
+        });
+        binding.tabLayout.setClipToOutline(true);
+        // Not tinted by the TabLayout: the drawable ignores setSelectedTabIndicatorColor on purpose
+        binding.tabLayout.setSelectedTabIndicator(
+                new LiquidGlassDrawable(context, isLight, LiquidGlassDrawable.Style.INDICATOR));
+        // The indicator is dark in the light theme and light glass in the dark theme: in both the
+        // selected text is white
         binding.tabLayout.setTabTextColors(
-                isLight ? Color.parseColor("#991C1C1E") : Color.parseColor("#A6FFFFFF"),
-                isLight ? Color.parseColor("#FF1C1C1E") : Color.WHITE);
+                isLight ? Color.parseColor("#B31C1C1E") : Color.parseColor("#B3FFFFFF"),
+                Color.WHITE);
     }
 
     private void styleChannelTabPills() {
-        final boolean isLight = ThemeHelper.isLightThemeSelected(requireContext());
+        // The glass capsule and its indicator draw the tabs now: the views of the tabs stay
+        // transparent, with a little room between them
         final int marginPx = Math.round(TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP, 4, getResources().getDisplayMetrics()));
-        final int radiusPx = Math.round(TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP, 18, getResources().getDisplayMetrics()));
-        final int strokePx = Math.round(TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP, 1, getResources().getDisplayMetrics()));
-
+                TypedValue.COMPLEX_UNIT_DIP, 2, getResources().getDisplayMetrics()));
         for (int i = 0; i < binding.tabLayout.getTabCount(); i++) {
             final com.google.android.material.tabs.TabLayout.Tab tab = binding.tabLayout.getTabAt(i);
             if (tab != null) {
@@ -515,17 +522,7 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
                     lp.setMargins(marginPx, 0, marginPx, 0);
                     tabView.setLayoutParams(lp);
                 }
-                final GradientDrawable pill = new GradientDrawable();
-                pill.setShape(GradientDrawable.RECTANGLE);
-                pill.setCornerRadius(radiusPx);
-                if (isLight) {
-                    pill.setColor(Color.parseColor("#12000000"));
-                    pill.setStroke(strokePx, Color.parseColor("#1F000000"));
-                } else {
-                    pill.setColor(Color.parseColor("#16FFFFFF"));
-                    pill.setStroke(strokePx, Color.parseColor("#26FFFFFF"));
-                }
-                tabView.setBackground(pill);
+                tabView.setBackground(null);
             }
         }
     }
@@ -550,7 +547,7 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
             if (rv.getTag(R.id.tab_layout) == null) {
                 rv.setTag(R.id.tab_layout, Boolean.TRUE);
                 final int topPad = Math.round(TypedValue.applyDimension(
-                        TypedValue.COMPLEX_UNIT_DIP, 52, getResources().getDisplayMetrics()));
+                        TypedValue.COMPLEX_UNIT_DIP, 70, getResources().getDisplayMetrics()));
                 rv.setClipToPadding(false);
                 rv.setPadding(
                         rv.getPaddingLeft(),
