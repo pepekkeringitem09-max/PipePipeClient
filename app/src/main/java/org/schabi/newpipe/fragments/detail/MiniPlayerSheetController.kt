@@ -1,6 +1,8 @@
 package org.schabi.newpipe.fragments.detail
 
 import android.view.View
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.Color
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
@@ -66,11 +68,27 @@ class MiniPlayerSheetController(
         BottomSheetBehavior.from(activity.findViewById(R.id.fragment_player_holder))
     private var pendingLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
 
+    /** Drives translation, side padding and button fade of the collapsed bar as one animation. */
+    private var transitionAnimator: ValueAnimator? = null
+
+    /** False while the constructor runs: the very first position must be applied without motion. */
+    private var initialized = false
+
+    /**
+     * [FloatingUiState] only holds its listener weakly, so this strong reference is what keeps the
+     * notifications alive. It is unregistered in [release].
+     */
+    private val floatingUiListener = FloatingUiState.Listener { mainVisible, bottomNavCollapsed ->
+        updateCollapsedPosition(mainVisible, bottomNavCollapsed, animate = initialized)
+    }
+
     private val sheetCallback = object : BottomSheetBehavior.BottomSheetCallback() {
         override fun onStateChanged(bottomSheet: View, newState: Int) = onSheetStateChanged(newState)
 
-        override fun onSlide(bottomSheet: View, slideOffset: Float) =
+        override fun onSlide(bottomSheet: View, slideOffset: Float) {
+            followSlideOffset(bottomSheet, slideOffset)
             setOverlayLook(slideOffset)
+        }
     }
 
     /** Collapses the page when the user opens another page from the detail page. */
@@ -105,9 +123,8 @@ class MiniPlayerSheetController(
         activity.supportFragmentManager.addOnBackStackChangedListener(backStackListener)
         styleMiniPlayerPill()
         setupOverlayClicks()
-        FloatingUiState.setListener { mainVisible, bottomNavCollapsed ->
-            updateCollapsedPosition(mainVisible, bottomNavCollapsed, animate = true)
-        }
+        FloatingUiState.setListener(floatingUiListener)
+        initialized = true
     }
 
     fun expand() {
@@ -173,6 +190,8 @@ class MiniPlayerSheetController(
     }
 
     fun release() {
+        FloatingUiState.clearListener(floatingUiListener)
+        cancelTransition()
         behavior.removeBottomSheetCallback(sheetCallback)
         activity.supportFragmentManager.removeOnBackStackChangedListener(backStackListener)
         pendingLayoutListener?.let {
@@ -199,13 +218,11 @@ class MiniPlayerSheetController(
                 binding.videoItemDetail.setBackgroundColor(
                     ThemeHelper.resolveColorFromAttr(activity, android.R.attr.windowBackground)
                 )
+                cancelTransition()
                 (binding.root.parent as? View)?.translationY = 0f
                 binding.videoItemDetail.clipBounds = null
                 binding.stickyPlayerContainer.visibility = View.VISIBLE
-                (binding.root.parent as? View)?.translationY = 0f
-                binding.videoItemDetail.clipBounds = null
-            binding.stickyPlayerContainer.visibility = View.VISIBLE
-            binding.detailMainContent.visibility = View.VISIBLE
+                binding.detailMainContent.visibility = View.VISIBLE
                 // The overlay buttons are on top of the player buttons: disable them
                 applyOverlayForState(newState)
                 playerView.hideSystemUiIfNeeded()
@@ -236,10 +253,12 @@ class MiniPlayerSheetController(
                 }
             }
             BottomSheetBehavior.STATE_DRAGGING, BottomSheetBehavior.STATE_SETTLING -> {
+                // From now on the slide offset drives the translation (see followSlideOffset):
+                // snapping it to 0 here made the bar jump up when a drag started.
+                cancelTransition()
                 binding.videoItemDetail.setBackgroundColor(
                     ThemeHelper.resolveColorFromAttr(activity, android.R.attr.windowBackground)
                 )
-                (binding.root.parent as? View)?.translationY = 0f
                 binding.videoItemDetail.clipBounds = null
                 binding.stickyPlayerContainer.visibility = View.VISIBLE
                 binding.detailMainContent.visibility = View.VISIBLE
@@ -384,6 +403,14 @@ class MiniPlayerSheetController(
 
     companion object {
         private const val MAX_OVERLAY_ALPHA = 1.0f
+        private const val TRANSITION_DURATION_MS = 260L
+
+        /** Height by which the collapsed bar drops into the place of the floating bottom bar. */
+        private const val COLLAPSED_DROP_DP = 74
+        private const val NORMAL_SIDE_PADDING_DP = 14
+
+        /** Leaves room for the two circles of the collapsed floating bottom bar. */
+        private const val COMPACT_SIDE_PADDING_DP = 82
 
         /** Settling or dragging states can't be restored: the target state is unknown. */
         @JvmStatic
@@ -429,9 +456,6 @@ class MiniPlayerSheetController(
         overlay.overlayThumbnail.clipToOutline = true
     }
 
-    private var peekAnimator: ValueAnimator? = null
-    private var padAnimator: ValueAnimator? = null
-
     fun ensureCollapsedVisualState() {
         if (behavior.state != BottomSheetBehavior.STATE_COLLAPSED) {
             return
@@ -449,6 +473,39 @@ class MiniPlayerSheetController(
         binding.videoItemDetail.clipBounds = Rect(0, 0, clipW, clipH)
     }
 
+    /**
+     * Where the collapsed bar sits: right above the floating bottom bar, or lowered by the height
+     * of that bar when it is collapsed or when another screen (without the bar) is shown.
+     */
+    private fun collapsedTranslationY(mainVisible: Boolean, bottomNavCollapsed: Boolean): Float =
+        if (mainVisible && !bottomNavCollapsed) 0f else dp(COLLAPSED_DROP_DP).toFloat()
+
+    /**
+     * Keeps the bar glued to the finger while the sheet is dragged or settling: the translation is
+     * derived from the slide offset, so it goes from the collapsed position (offset 0) to 0
+     * (offset 1) continuously instead of jumping when the drag starts or ends.
+     */
+    private fun followSlideOffset(sheet: View, slideOffset: Float) {
+        // A running transition owns the translation (e.g. a layout pass reporting offset 0).
+        if (transitionAnimator?.isRunning == true) {
+            return
+        }
+        val base = collapsedTranslationY(
+            FloatingUiState.isMainScreenVisible(), FloatingUiState.isBottomNavCollapsed()
+        )
+        // Offsets below 0 (bar swiped away / sliding in from hidden) keep the collapsed position
+        sheet.translationY = base * (1f - slideOffset.coerceIn(0f, 1f))
+    }
+
+    private fun cancelTransition() {
+        transitionAnimator?.cancel()
+        transitionAnimator = null
+    }
+
+    private fun setSidePadding(px: Int) {
+        overlay.root.setPadding(px, overlay.root.paddingTop, px, overlay.root.paddingBottom)
+    }
+
     private fun updateCollapsedPosition(
         mainVisible: Boolean,
         bottomNavCollapsed: Boolean,
@@ -457,48 +514,74 @@ class MiniPlayerSheetController(
         if (behavior.state != BottomSheetBehavior.STATE_COLLAPSED) {
             return
         }
-        val dm = fragment.resources.displayMetrics
-        fun dp(v: Int): Int = Math.round(
-            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), dm)
-        )
-
         val sheetHolder = binding.root.parent as? View ?: return
-        val compactBetweenCircles = mainVisible && bottomNavCollapsed
-        val targetTransY = if (mainVisible && !bottomNavCollapsed) 0f else dp(74).toFloat()
-        val targetHorizPad = if (compactBetweenCircles) dp(82) else dp(14)
+        val compact = mainVisible && bottomNavCollapsed
+        val targetTransY = collapsedTranslationY(mainVisible, bottomNavCollapsed)
+        val targetSidePad = dp(if (compact) COMPACT_SIDE_PADDING_DP else NORMAL_SIDE_PADDING_DP)
+        val targetButtonsAlpha = if (compact) 0f else 1f
+        val buttons = listOf(overlay.overlayPlayQueueButton, overlay.overlayCloseButton)
 
-        overlay.overlayPlayQueueButton.visibility =
-            if (compactBetweenCircles) View.GONE else View.VISIBLE
-        overlay.overlayCloseButton.visibility =
-            if (compactBetweenCircles) View.GONE else View.VISIBLE
-
-        peekAnimator?.cancel()
-        padAnimator?.cancel()
-        sheetHolder.animate().cancel()
+        cancelTransition()
 
         if (!animate) {
             sheetHolder.translationY = targetTransY
-            overlay.root.setPadding(
-                targetHorizPad, overlay.root.paddingTop,
-                targetHorizPad, overlay.root.paddingBottom
-            )
+            setSidePadding(targetSidePad)
+            buttons.forEach {
+                it.alpha = targetButtonsAlpha
+                it.visibility = if (compact) View.GONE else View.VISIBLE
+            }
             return
         }
 
-        sheetHolder.animate()
-            .translationY(targetTransY)
-            .setDuration(260)
-            .setInterpolator(FastOutSlowInInterpolator())
-            .start()
+        val startTransY = sheetHolder.translationY
+        val startSidePad = overlay.root.paddingLeft
+        val startAlpha =
+            if (overlay.overlayCloseButton.visibility == View.VISIBLE) {
+                overlay.overlayCloseButton.alpha
+            } else {
+                0f
+            }
+        if (!compact) {
+            // They must be laid out while they fade in
+            buttons.forEach { it.visibility = View.VISIBLE }
+        }
 
-        padAnimator = ValueAnimator.ofInt(overlay.root.paddingLeft, targetHorizPad).apply {
-            duration = 260
+        transitionAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = TRANSITION_DURATION_MS
             interpolator = FastOutSlowInInterpolator()
             addUpdateListener { anim ->
-                val p = anim.animatedValue as Int
-                overlay.root.setPadding(p, overlay.root.paddingTop, p, overlay.root.paddingBottom)
+                val f = anim.animatedValue as Float
+                sheetHolder.translationY = startTransY + (targetTransY - startTransY) * f
+                setSidePadding(Math.round(startSidePad + (targetSidePad - startSidePad) * f))
+                val alpha = startAlpha + (targetButtonsAlpha - startAlpha) * f
+                buttons.forEach { it.alpha = alpha }
             }
+            addListener(object : AnimatorListenerAdapter() {
+                private var canceled = false
+
+                override fun onAnimationCancel(animation: Animator) {
+                    canceled = true
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    if (canceled) {
+                        return
+                    }
+                    if (compact) {
+                        buttons.forEach { it.visibility = View.GONE }
+                    }
+                    if (transitionAnimator === animation) {
+                        transitionAnimator = null
+                    }
+                }
+            })
             start()
         }
     }
+
+    private fun dp(value: Int): Int = Math.round(
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), fragment.resources.displayMetrics
+        )
+    )
 }
