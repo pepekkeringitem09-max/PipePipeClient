@@ -30,6 +30,7 @@ import android.util.TypedValue
 import android.view.ViewOutlineProvider
 import androidx.core.graphics.ColorUtils
 import org.schabi.newpipe.util.ThemeHelper
+import org.schabi.newpipe.views.AmbientBlurHelper
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
@@ -964,12 +965,8 @@ class VideoDetailFragment : BaseStateFragment<StreamInfo>(), BackPressable,
         if (_binding == null) return
         val drawable = binding.detailThumbnailRootLayout.detailThumbnailImageView.drawable
         if (drawable is BitmapDrawable && drawable.bitmap != null && !drawable.bitmap.isRecycled) {
-            val tiny = Bitmap.createScaledBitmap(drawable.bitmap, 24, 14, true)
-            binding.ambientLightImage?.setImageBitmap(tiny)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                binding.ambientLightImage?.setRenderEffect(
-                    RenderEffect.createBlurEffect(65f, 65f, Shader.TileMode.CLAMP)
-                )
+            binding.ambientLightImage?.let { img ->
+                AmbientBlurHelper.applyAmbientGlow(img, drawable.bitmap)
             }
         }
     }

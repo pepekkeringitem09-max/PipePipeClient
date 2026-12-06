@@ -199,8 +199,10 @@ class MiniPlayerSheetController(
                 binding.videoItemDetail.setBackgroundColor(
                     ThemeHelper.resolveColorFromAttr(activity, android.R.attr.windowBackground)
                 )
+                (binding.root.parent as? View)?.translationY = 0f
                 binding.videoItemDetail.clipBounds = null
                 binding.stickyPlayerContainer.visibility = View.VISIBLE
+                (binding.root.parent as? View)?.translationY = 0f
                 binding.videoItemDetail.clipBounds = null
             binding.stickyPlayerContainer.visibility = View.VISIBLE
             binding.detailMainContent.visibility = View.VISIBLE
@@ -237,6 +239,7 @@ class MiniPlayerSheetController(
                 binding.videoItemDetail.setBackgroundColor(
                     ThemeHelper.resolveColorFromAttr(activity, android.R.attr.windowBackground)
                 )
+                (binding.root.parent as? View)?.translationY = 0f
                 binding.videoItemDetail.clipBounds = null
                 binding.stickyPlayerContainer.visibility = View.VISIBLE
                 binding.detailMainContent.visibility = View.VISIBLE
@@ -459,8 +462,9 @@ class MiniPlayerSheetController(
             TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), dm)
         )
 
+        val sheetHolder = binding.root.parent as? View ?: return
         val compactBetweenCircles = mainVisible && bottomNavCollapsed
-        val targetPeek = if (mainVisible && !bottomNavCollapsed) dp(150) else dp(76)
+        val targetTransY = if (mainVisible && !bottomNavCollapsed) 0f else dp(74).toFloat()
         val targetHorizPad = if (compactBetweenCircles) dp(82) else dp(14)
 
         overlay.overlayPlayQueueButton.visibility =
@@ -470,9 +474,10 @@ class MiniPlayerSheetController(
 
         peekAnimator?.cancel()
         padAnimator?.cancel()
+        sheetHolder.animate().cancel()
 
         if (!animate) {
-            behavior.peekHeight = targetPeek
+            sheetHolder.translationY = targetTransY
             overlay.root.setPadding(
                 targetHorizPad, overlay.root.paddingTop,
                 targetHorizPad, overlay.root.paddingBottom
@@ -480,16 +485,11 @@ class MiniPlayerSheetController(
             return
         }
 
-        peekAnimator = ValueAnimator.ofInt(behavior.peekHeight, targetPeek).apply {
-            duration = 260
-            interpolator = FastOutSlowInInterpolator()
-            addUpdateListener { anim ->
-                if (behavior.state == BottomSheetBehavior.STATE_COLLAPSED) {
-                    behavior.peekHeight = anim.animatedValue as Int
-                }
-            }
-            start()
-        }
+        sheetHolder.animate()
+            .translationY(targetTransY)
+            .setDuration(260)
+            .setInterpolator(FastOutSlowInInterpolator())
+            .start()
 
         padAnimator = ValueAnimator.ofInt(overlay.root.paddingLeft, targetHorizPad).apply {
             duration = 260
