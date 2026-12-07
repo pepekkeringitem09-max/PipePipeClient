@@ -12,7 +12,6 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.graphics.Color;
-import android.graphics.Outline;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.Fragment;
@@ -26,10 +25,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import org.schabi.newpipe.util.ThemeHelper;
 import org.schabi.newpipe.views.AmbientBlurHelper;
-import org.schabi.newpipe.views.LiquidGlassDrawable;
 
 import android.view.ViewGroup;
-import android.view.ViewOutlineProvider;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -477,52 +474,50 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
         monitorSubscription();
     }
 
-    /**
-     * Liquid glass tab bar: one translucent capsule holds all the tabs and a glossy pill slides
-     * under the selected one. Everything is drawn by {@link LiquidGlassDrawable}, so it looks the
-     * same on Android 11 as on newer versions.
-     */
     private void styleChannelTabs() {
-        final Context context = requireContext();
-        final boolean isLight = ThemeHelper.isLightThemeSelected(context);
+        final boolean isLight = ThemeHelper.isLightThemeSelected(requireContext());
+        final int radiusPx = Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 24, getResources().getDisplayMetrics()));
+        final int strokePx = Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 1, getResources().getDisplayMetrics()));
+        final int marginH = Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 12, getResources().getDisplayMetrics()));
+        final int marginV = Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 6, getResources().getDisplayMetrics()));
 
-        binding.tabLayout.setBackground(
-                new LiquidGlassDrawable(context, isLight, LiquidGlassDrawable.Style.CONTAINER));
-        // Cuts the scrolling tabs to the capsule, like FloatingBottomNavView does
-        binding.tabLayout.setOutlineProvider(new ViewOutlineProvider() {
-            @Override
-            public void getOutline(final View view, final Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
-                        view.getHeight() / 2f);
-            }
-        });
+        final GradientDrawable pillBg = new GradientDrawable();
+        pillBg.setShape(GradientDrawable.RECTANGLE);
+        pillBg.setCornerRadius(radiusPx);
+        if (isLight) {
+            pillBg.setColor(Color.parseColor("#ECF7F7FA"));
+            pillBg.setStroke(strokePx, Color.parseColor("#1F000000"));
+        } else {
+            pillBg.setColor(Color.parseColor("#E61C1C20"));
+            pillBg.setStroke(strokePx, Color.parseColor("#26FFFFFF"));
+        }
+        binding.tabLayout.setBackground(pillBg);
         binding.tabLayout.setClipToOutline(true);
-        // Not tinted by the TabLayout: the drawable ignores setSelectedTabIndicatorColor on purpose
-        binding.tabLayout.setSelectedTabIndicator(
-                new LiquidGlassDrawable(context, isLight, LiquidGlassDrawable.Style.INDICATOR));
-        // The indicator is dark in the light theme and light glass in the dark theme: in both the
-        // selected text is white
+        binding.tabLayout.setElevation(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 6, getResources().getDisplayMetrics()));
+
+        final ViewGroup.LayoutParams lp = binding.tabLayout.getLayoutParams();
+        if (lp instanceof ViewGroup.MarginLayoutParams) {
+            ((ViewGroup.MarginLayoutParams) lp).setMargins(marginH, marginV, marginH, marginV);
+            binding.tabLayout.setLayoutParams(lp);
+        }
+
+        binding.tabLayout.setSelectedTabIndicatorColor(
+                isLight ? Color.parseColor("#1E000000") : Color.parseColor("#24FFFFFF"));
         binding.tabLayout.setTabTextColors(
-                isLight ? Color.parseColor("#B31C1C1E") : Color.parseColor("#B3FFFFFF"),
-                Color.WHITE);
+                isLight ? Color.parseColor("#8C1C1C1E") : Color.parseColor("#99FFFFFF"),
+                isLight ? Color.parseColor("#FF1C1C1E") : Color.WHITE);
     }
 
     private void styleChannelTabPills() {
-        // The glass capsule and its indicator draw the tabs now: the views of the tabs stay
-        // transparent, with a little room between them
-        final int marginPx = Math.round(TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP, 2, getResources().getDisplayMetrics()));
         for (int i = 0; i < binding.tabLayout.getTabCount(); i++) {
             final com.google.android.material.tabs.TabLayout.Tab tab = binding.tabLayout.getTabAt(i);
             if (tab != null) {
-                final View tabView = tab.view;
-                final ViewGroup.MarginLayoutParams lp =
-                        (ViewGroup.MarginLayoutParams) tabView.getLayoutParams();
-                if (lp != null) {
-                    lp.setMargins(marginPx, 0, marginPx, 0);
-                    tabView.setLayoutParams(lp);
-                }
-                tabView.setBackground(null);
+                tab.view.setBackground(null);
             }
         }
     }
@@ -547,7 +542,7 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
             if (rv.getTag(R.id.tab_layout) == null) {
                 rv.setTag(R.id.tab_layout, Boolean.TRUE);
                 final int topPad = Math.round(TypedValue.applyDimension(
-                        TypedValue.COMPLEX_UNIT_DIP, 70, getResources().getDisplayMetrics()));
+                        TypedValue.COMPLEX_UNIT_DIP, 52, getResources().getDisplayMetrics()));
                 rv.setClipToPadding(false);
                 rv.setPadding(
                         rv.getPaddingLeft(),
@@ -585,11 +580,6 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{transparentBg, midBg, bg}));
 
-        if (bannerView.getDrawable() instanceof BitmapDrawable) {
-            final Bitmap bmp = ((BitmapDrawable) bannerView.getDrawable()).getBitmap();
-            if (bmp != null && !bmp.isRecycled()) {
-                AmbientBlurHelper.applyAmbientGlow(ambientView, bmp);
-            }
-        }
+        AmbientBlurHelper.bindAmbientToImageView(bannerView, ambientView);
     }
 }
