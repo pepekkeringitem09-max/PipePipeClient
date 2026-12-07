@@ -313,13 +313,12 @@ class VideoDetailFragment : BaseStateFragment<StreamInfo>(), BackPressable,
 
     override fun onResume() {
         super.onResume()
+        sheet?.ensureCollapsedVisualState()
         updateAmbientLightFromThumbnail()
         DetailPlayerEvents.detailResumed()
         playerView?.setupBrightness()
         tabs?.onResume()
         playerView?.updateStickyPlayerMode()
-        // Last on purpose: whatever the steps above showed, a collapsed page must look collapsed
-        sheet?.ensureCollapsedVisualState()
     }
 
     override fun onPause() {
@@ -951,17 +950,21 @@ class VideoDetailFragment : BaseStateFragment<StreamInfo>(), BackPressable,
     private fun setupAmbientLightFade() {
         val ctx = context ?: return
         val bg = ThemeHelper.resolveColorFromAttr(ctx, android.R.attr.windowBackground)
-        fun bgWithAlpha(alpha: Int) =
-            Color.argb(alpha, Color.red(bg), Color.green(bg), Color.blue(bg))
-        // Eased in four steps (instead of one linear ramp) so the glow melts into the page
-        // without a visible edge or banding
+        val transparentBg = Color.argb(0, Color.red(bg), Color.green(bg), Color.blue(bg))
         binding.ambientLightFade?.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(bgWithAlpha(0), bgWithAlpha(40), bgWithAlpha(150), bg)
+            intArrayOf(transparentBg, bg)
         )
-        binding.detailThumbnailRootLayout.detailThumbnailImageView.postDelayed(
-            { updateAmbientLightFromThumbnail() },
-            450L
+        val blurCenter = ColorUtils.setAlphaComponent(
+            ThemeHelper.resolveColorFromAttr(ctx, android.R.attr.textColorPrimary), 22
+        )
+        binding.detailDividerBlur?.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(transparentBg, blurCenter, transparentBg)
+        )
+        AmbientBlurHelper.bindAmbientToImageView(
+            binding.detailThumbnailRootLayout.detailThumbnailImageView,
+            binding.ambientLightImage ?: return
         )
     }
 
