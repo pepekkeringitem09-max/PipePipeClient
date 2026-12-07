@@ -50,6 +50,14 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.view.GravityCompat;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import java.io.InputStream;
+import java.io.FileOutputStream;
+import java.io.File;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.activity.result.ActivityResultLauncher;
+import android.net.Uri;
+import android.graphics.BitmapFactory;
+import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.graphics.drawable.InsetDrawable;
@@ -131,6 +139,10 @@ public class MainActivity extends AppCompatActivity {
     private static final int ITEM_ID_HISTORY = -5;
     private static final int ITEM_ID_SETTINGS = 0;
     private static final int ITEM_ID_ABOUT = 1;
+    private static final int ITEM_ID_SWITCH_SERVICE = 2;
+    private static final String PREF_ACCOUNT_USERNAME = "local_account_username";
+    private static final String PROFILE_AVATAR_FILE = "local_profile_avatar.jpg";
+    private ActivityResultLauncher<String> profileImagePicker;
 
     private static final int ORDER = 0;
 
@@ -159,6 +171,9 @@ public class MainActivity extends AppCompatActivity {
 
         assureCorrectAppLanguage(this);
         super.onCreate(savedInstanceState);
+        profileImagePicker = registerForActivityResult(
+                new ActivityResultContracts.GetContent(),
+                this::saveSelectedProfileAvatar);
         org.schabi.newpipe.cast.CastReceiver.Companion.setEnabled(this,
                 org.schabi.newpipe.cast.CastReceiver.Companion.isEnabledByUser(this));
 
@@ -354,6 +369,10 @@ public class MainActivity extends AppCompatActivity {
                 .add(R.id.menu_options_about_group, ITEM_ID_SETTINGS, ORDER, R.string.settings)
                 .setIcon(R.drawable.ic_settings);
         drawerLayoutBinding.navigation.getMenu()
+                .add(R.id.menu_options_about_group, ITEM_ID_SWITCH_SERVICE, ORDER,
+                        "Ganti Layanan (" + service.getServiceInfo().getName() + ")")
+                .setIcon(ServiceHelper.getIconDrawable(this, currentServiceId));
+        drawerLayoutBinding.navigation.getMenu()
                 .add(R.id.menu_options_about_group, ITEM_ID_ABOUT, ORDER, R.string.tab_about)
                 .setIcon(R.drawable.ic_info_outline);
     }
@@ -436,6 +455,9 @@ public class MainActivity extends AppCompatActivity {
             case ITEM_ID_SETTINGS:
                 NavigationHelper.openSettings(this);
                 break;
+            case ITEM_ID_SWITCH_SERVICE:
+                showSwitchServiceDialog();
+                break;
             case ITEM_ID_ABOUT:
                 NavigationHelper.openAbout(this);
                 break;
@@ -443,7 +465,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupDrawerHeader() {
-        drawerHeaderBinding.drawerHeaderActionButton.setOnClickListener(view -> toggleServices());
+        drawerHeaderBinding.drawerHeaderActionButton.setOnClickListener(view -> showEditProfileDialog());
+        refreshAccountHeader();
 
         // If the current app name is bigger than the default "NewPipe" (7 chars),
         // let the text view grow a little more as well.
@@ -569,17 +592,7 @@ public class MainActivity extends AppCompatActivity {
         applyModernToolbarTheme();
         applyModernDrawerTheme();
         try {
-            final int selectedServiceId = ServiceHelper.getSelectedServiceId(this);
-            final String selectedServiceName = NewPipe.getService(selectedServiceId)
-                    .getServiceInfo().getName();
-            drawerHeaderBinding.drawerHeaderServiceView.setText(selectedServiceName);
-            drawerHeaderBinding.drawerHeaderServiceIcon.setImageDrawable(ServiceHelper
-                    .getIconDrawable(this, selectedServiceId));
-
-            drawerHeaderBinding.drawerHeaderServiceView.post(() -> drawerHeaderBinding
-                    .drawerHeaderServiceView.setSelected(true));
-            drawerHeaderBinding.drawerHeaderActionButton.setContentDescription(
-                    getString(R.string.drawer_header_description) + selectedServiceName);
+            refreshAccountHeader();
         } catch (final Exception e) {
             ErrorUtil.showUiErrorSnackbar(this, "Setting up service toggle", e);
         }
@@ -1148,5 +1161,105 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    private void refreshAccountHeader() {
+        if (drawerHeaderBinding == null) {
+            return;
+        }
+        final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        final String username = prefs.getString(PREF_ACCOUNT_USERNAME, "pepekkeringitem09-max");
+        drawerHeaderBinding.drawerHeaderNewpipeTitle.setText(username);
+        drawerHeaderBinding.drawerHeaderServiceView.setText("Akun • Ganti Profil");
+        drawerHeaderBinding.drawerHeaderServiceIcon.setImageTintList(null);
+
+        final File avatarFile = new File(getFilesDir(), PROFILE_AVATAR_FILE);
+        if (avatarFile.exists()) {
+            final Bitmap bmp = BitmapFactory.decodeFile(avatarFile.getAbsolutePath());
+            if (bmp != null) {
+                drawerHeaderBinding.drawerHeaderServiceIcon.setImageBitmap(bmp);
+                return;
+            }
+        }
+        drawerHeaderBinding.drawerHeaderServiceIcon.setImageResource(R.drawable.buddy);
+    }
+
+    private void showEditProfileDialog() {
+        final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        final String currentName = prefs.getString(PREF_ACCOUNT_USERNAME, "pepekkeringitem09-max");
+
+        final EditText input = new EditText(this);
+        input.setText(currentName);
+        input.setSelection(currentName.length());
+        input.setHint("Masukkan username");
+        final int pad = Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 18, getResources().getDisplayMetrics()));
+        final FrameLayout container = new FrameLayout(this);
+        container.setPadding(pad, pad / 2, pad, 0);
+        container.addView(input);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Profil Akun")
+                .setView(container)
+                .setNeutralButton("Ganti Foto", (d, w) -> {
+                    if (profileImagePicker != null) {
+                        profileImagePicker.launch("image/*");
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton("Simpan", (d, w) -> {
+                    final String next = input.getText().toString().trim();
+                    if (!next.isEmpty()) {
+                        prefs.edit().putString(PREF_ACCOUNT_USERNAME, next).apply();
+                        refreshAccountHeader();
+                    }
+                })
+                .show();
+    }
+
+    private void saveSelectedProfileAvatar(@Nullable final Uri uri) {
+        if (uri == null) {
+            return;
+        }
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in != null) {
+                final Bitmap bmp = BitmapFactory.decodeStream(in);
+                if (bmp != null) {
+                    final File outFile = new File(getFilesDir(), PROFILE_AVATAR_FILE);
+                    try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                        bmp.compress(Bitmap.CompressFormat.JPEG, 90, fos);
+                    }
+                    refreshAccountHeader();
+                }
+            }
+        } catch (final Exception e) {
+            ErrorUtil.showUiErrorSnackbar(this, "Saving profile avatar", e);
+        }
+    }
+
+    private void showSwitchServiceDialog() {
+        final List<StreamingService> services = NewPipe.getServices();
+        final String[] names = new String[services.size()];
+        final int currentId = ServiceHelper.getSelectedServiceId(this);
+        int checkedIndex = 0;
+        for (int i = 0; i < services.size(); i++) {
+            names[i] = services.get(i).getServiceInfo().getName();
+            if (services.get(i).getServiceId() == currentId) {
+                checkedIndex = i;
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Ganti Layanan")
+                .setSingleChoiceItems(names, checkedIndex, (dialog, which) -> {
+                    final int newId = services.get(which).getServiceId();
+                    dialog.dismiss();
+                    if (newId != currentId) {
+                        ServiceHelper.setSelectedServiceId(this, newId);
+                        SearchFragment.setPersistedSearchServiceId(this, newId);
+                        ActivityCompat.recreate(this);
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 }
