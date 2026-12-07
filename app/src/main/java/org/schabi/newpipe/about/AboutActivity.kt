@@ -68,7 +68,7 @@ class AboutActivity : AppCompatActivity() {
             savedInstanceState: Bundle?
         ): View {
             FragmentAboutBinding.inflate(inflater, container, false).apply {
-                aboutAppVersion.text = BuildConfig.VERSION_NAME
+                aboutAppVersion.text = "1.1.5 • Dev: pepekkeringitem09-max"
                 aboutGithubLink.openLink(R.string.github_url)
                 aboutDonationLink.openLink(R.string.donation_url)
                 return root
