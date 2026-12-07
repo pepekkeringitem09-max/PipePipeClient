@@ -117,6 +117,7 @@ public class MainFragment extends BaseFragment
                 if (binding != null) {
                     binding.floatingBottomNav.setSelectedIndex(position, true);
                     binding.floatingBottomNav.setCollapsed(false, true);
+                    FloatingUiState.setBottomNavCollapsed(false);
                     closeToolbarFilterOnIdle = true;
                     updateTitleForTab(position);
                 }
@@ -154,14 +155,7 @@ public class MainFragment extends BaseFragment
     @Override
     public void onPause() {
         super.onPause();
-        // The app going to the background also pauses this fragment, but the main screen is still
-        // the visible one: hiding it here made the mini player drop and bounce back on return.
-        // Only report "hidden" when another screen has really replaced this one.
-        final Fragment current = activity.getSupportFragmentManager()
-                .findFragmentById(R.id.fragment_holder);
-        if (current != this) {
-            FloatingUiState.setMainScreenVisible(false);
-        }
+        FloatingUiState.setMainScreenVisible(false);
     }
 
     @Override
@@ -251,19 +245,34 @@ public class MainFragment extends BaseFragment
                         rv.getPaddingBottom() + bottomPad);
 
                 rv.addOnScrollListener(new RecyclerView.OnScrollListener() {
+                    private int scrollAccum = 0;
+
                     @Override
                     public void onScrolled(@NonNull final RecyclerView recyclerView,
                                            final int dx, final int dy) {
                         if (binding == null) {
                             return;
                         }
-                        // FloatingBottomNavView publishes its own state to FloatingUiState, so
-                        // the mini player only follows what the bar really did (it ignores
-                        // the request when there is a single tab).
-                        if (dy > 8 && !binding.floatingBottomNav.isCollapsed()) {
+                        if (!recyclerView.canScrollVertically(-1)) {
+                            scrollAccum = 0;
+                            if (binding.floatingBottomNav.isCollapsed()) {
+                                binding.floatingBottomNav.setCollapsed(false, true);
+                                FloatingUiState.setBottomNavCollapsed(false);
+                            }
+                            return;
+                        }
+                        if ((scrollAccum > 0 && dy < 0) || (scrollAccum < 0 && dy > 0)) {
+                            scrollAccum = 0;
+                        }
+                        scrollAccum += dy;
+                        if (scrollAccum > 20 && !binding.floatingBottomNav.isCollapsed()) {
+                            scrollAccum = 0;
                             binding.floatingBottomNav.setCollapsed(true, true);
-                        } else if (dy < -8 && binding.floatingBottomNav.isCollapsed()) {
+                            FloatingUiState.setBottomNavCollapsed(true);
+                        } else if (scrollAccum < -20 && binding.floatingBottomNav.isCollapsed()) {
+                            scrollAccum = 0;
                             binding.floatingBottomNav.setCollapsed(false, true);
+                            FloatingUiState.setBottomNavCollapsed(false);
                         }
                     }
                 });
@@ -352,6 +361,7 @@ public class MainFragment extends BaseFragment
             updateTitleForTab(currentItem);
         }
 
+        binding.pager.post(() -> { if (binding != null) applyScrollPaddingAndListener(binding.pager); });
         hasTabsChanged = false;
     }
 
